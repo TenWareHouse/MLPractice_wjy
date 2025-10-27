@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test</title>
+</head>
+<body>
+    <h1>Testing WebSocket Connection</h1>
+    <div id="output"></div>
+    
+    <script>
+        const ws = new WebSocket('ws://127.0.0.1:8765');
+        const output = document.getElementById('output');
+        
+        ws.onopen = function() {
+            output.innerHTML += '<p>Connected to WebSocket</p>';
+            ws.send(JSON.stringify({type: 'overview'}));
+        };
+        
+        ws.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            output.innerHTML += '<p>Received: ' + JSON.stringify(data, null, 2) + '</p>';
+        };
+        
+        ws.onerror = function(error) {
+            output.innerHTML += '<p>Error: ' + error + '</p>';
+        };
+    </script>
+</body>
+</html>

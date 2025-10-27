@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>机器学习平台测试</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-8">机器学习平台测试页面</h1>
+        
+        <div class="bg-gray-800 p-6 rounded-lg mb-6">
+            <h2 class="text-xl font-semibold mb-4">连接状态</h2>
+            <div id="connection-status" class="text-red-500">未连接</div>
+        </div>
+        
+        <div class="bg-gray-800 p-6 rounded-lg mb-6">
+            <h2 class="text-xl font-semibold mb-4">控制面板</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">数据集</label>
+                    <select id="dataset-select" class="bg-gray-700 text-white px-3 py-2 rounded w-full">
+                        <option value="">选择数据集...</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">算法类型</label>
+                    <select id="algorithm-type-select" class="bg-gray-700 text-white px-3 py-2 rounded w-full">
+                        <option value="">选择算法类型...</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">具体算法</label>
+                    <select id="algorithm-select" class="bg-gray-700 text-white px-3 py-2 rounded w-full">
+                        <option value="">选择算法...</option>
+                    </select>
+                </div>
+                <button id="run-button" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded disabled:opacity-50" disabled>
+                    开始运行
+                </button>
+            </div>
+        </div>
+        
+        <div class="bg-gray-800 p-6 rounded-lg">
+            <h2 class="text-xl font-semibold mb-4">日志</h2>
+            <div id="logs" class="bg-gray-900 p-4 rounded h-64 overflow-y-auto font-mono text-sm">
+                等待连接...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 简化的 WebSocket 连接测试
+        let ws = null;
+        const logsDiv = document.getElementById('logs');
+        const statusDiv = document.getElementById('connection-status');
+        
+        function addLog(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            logsDiv.innerHTML += `[${timestamp}] ${message}\n`;
+            logsDiv.scrollTop = logsDiv.scrollHeight;
+        }
+        
+        function connectWebSocket() {
+            try {
+                ws = new WebSocket('ws://127.0.0.1:8765');
+                
+                ws.onopen = () => {
+                    statusDiv.textContent = '已连接';
+                    statusDiv.className = 'text-green-500';
+                    addLog('WebSocket 连接成功');
+                    
+                    // 请求概览
+                    ws.send(JSON.stringify({ type: 'overview', params: {} }));
+                };
+                
+                ws.onmessage = (event) => {
+                    try {
+                        const msg = JSON.parse(event.data);
+                        addLog(`收到消息: ${msg.type}`);
+                        
+                        if (msg.type === 'overview') {
+                            addLog('收到概览数据，正在更新界面...');
+                            updateUI(msg.data);
+                        } else if (msg.type === 'print') {
+                            addLog(msg.data.content);
+                        }
+                    } catch (e) {
+                        addLog(`解析消息失败: ${e.message}`);
+                    }
+                };
+                
+                ws.onerror = () => {
+                    statusDiv.textContent = '连接错误';
+                    statusDiv.className = 'text-red-500';
+                    addLog('WebSocket 连接错误');
+                };
+                
+                ws.onclose = () => {
+                    statusDiv.textContent = '连接断开';
+                    statusDiv.className = 'text-red-500';
+                    addLog('WebSocket 连接断开');
+                };
+                
+            } catch (e) {
+                addLog(`连接失败: ${e.message}`);
+            }
+        }
+        
+        function updateUI(data) {
+            // 更新数据集选项
+            const datasetSelect = document.getElementById('dataset-select');
+            datasetSelect.innerHTML = '<option value="">选择数据集...</option>';
+            
+            if (data.数据集) {
+                Object.keys(data.数据集).forEach(dataset => {
+                    const option = document.createElement('option');
+                    option.value = dataset;
+                    option.textContent = dataset;
+                    datasetSelect.appendChild(option);
+                });
+            }
+            
+            // 更新算法类型选项
+            const algorithmTypeSelect = document.getElementById('algorithm-type-select');
+            algorithmTypeSelect.innerHTML = '<option value="">选择算法类型...</option>';
+            
+            Object.keys(data).forEach(key => {
+                if (key.includes('算法')) {
+                    const option = document.createElement('option');
+                    option.value = key;
+                    option.textContent = key;
+                    algorithmTypeSelect.appendChild(option);
+                }
+            });
+            
+            addLog('界面更新完成');
+        }
+        
+        // 页面加载完成后尝试连接
+        window.addEventListener('load', () => {
+            addLog('页面加载完成，尝试连接后端...');
+            connectWebSocket();
+        });
+    </script>
+</body>
+</html>
